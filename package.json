@@ -54,7 +54,7 @@
   },
   "overrides": {
     "deepmerge": "$deepmerge",
-    "glob": "^14.0.3",
+    "glob": "^14.0.7",
     "minimatch": "^11.0.2",
     "filelist": "^2.0.2",
     "serialize-javascript": "^7.1.3",
