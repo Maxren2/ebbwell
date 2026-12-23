@@ -188,7 +188,6 @@ describe('settings validation', () => {
     expect(response.json()).toEqual({ error: 'invalid' });
     expect(response.body).not.toContain(input);
   });
-
   it('saves valid settings without reflecting the request body', async () => {
     const a = signIn('Alice');
     const settings = defaultSettings();
