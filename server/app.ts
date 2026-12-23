@@ -174,7 +174,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.put('/api/settings', async (request, reply) => {
     const parsed = SettingsSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: 'invalid', issues: parsed.error.issues });
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid' });
     store.saveSettings(uid(request), parsed.data);
     return parsed.data;
   });

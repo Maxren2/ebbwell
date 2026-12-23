@@ -178,6 +178,18 @@ describe('app lock', () => {
   });
 });
 
+describe('settings validation', () => {
+  it('does not reflect untrusted values in validation errors', async () => {
+    const a = signIn('Alice');
+    const input = '<script>alert(1)</script>';
+    const response = await put('/api/settings', a.headers, { mode: input });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid' });
+    expect(response.body).not.toContain(input);
+  });
+});
+
 // ---------------------------------------------------------------- notifications
 
 describe('notifications', () => {
