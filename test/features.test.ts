@@ -181,7 +181,7 @@ describe('app lock', () => {
 // ---------------------------------------------------------------- notifications
 
 describe('notifications', () => {
-  const subscription = (n = 1) => ({ endpoint: `https://push.example.com/send/${n}`, keys: { p256dh: 'BPubKeyForTesting123', auth: 'authsecret' } });
+  const subscription = (n = 1) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: 'BPubKeyForTesting123', auth: 'authsecret' } });
 
   function settingsFor(userId: string, patch: (s: Settings) => void) {
     const s = defaultSettings();
@@ -194,13 +194,39 @@ describe('notifications', () => {
     expect((await get('/api/push', a.headers)).json()).toMatchObject({ publicKey: 'test-public-key', devices: [] });
     const insecure = { subscription: { ...subscription(), endpoint: 'http://push.example.com/x' } };
     expect((await post('/api/push/subscribe', a.headers, insecure)).statusCode).toBe(400);
+    for (const endpoint of [
+      'https://push.example.com/send/1',
+      'https://127.0.0.1/send/1',
+      'https://fcm.googleapis.com.attacker.example/send/1',
+      'https://fcm.googleapis.com:8443/fcm/send/1',
+    ]) {
+      expect((await post('/api/push/subscribe', a.headers, { subscription: { ...subscription(), endpoint } })).statusCode).toBe(400);
+    }
     expect((await post('/api/push/subscribe', a.headers, { subscription: subscription() })).statusCode).toBe(200);
     expect((await post('/api/push/test', a.headers)).json()).toEqual({ delivered: 1 });
     expect(pushed[0]!.payload).toMatchObject({ title: 'Ebbwell', body: 'Notifications are working.' });
 
     // Subscriptions are encrypted at rest.
     const raw = store.db.prepare('SELECT data_enc FROM push_subscriptions').get() as { data_enc: string };
-    expect(raw.data_enc).not.toContain('push.example.com');
+    expect(raw.data_enc).not.toContain('fcm.googleapis.com');
+  });
+
+  it.each([
+    'https://updates.push.services.mozilla.com/wpush/v2/subscription',
+    'https://web.push.apple.com/subscription',
+    'https://wns2-par02p.notify.windows.com/w/?token=test',
+  ])('accepts trusted push service endpoint %s', async (endpoint) => {
+    const a = signIn('Alice');
+    expect((await post('/api/push/subscribe', a.headers, { subscription: { ...subscription(), endpoint } })).statusCode).toBe(200);
+  });
+
+  it('discards previously stored untrusted endpoints before sending', async () => {
+    const a = signIn('Alice');
+    store.savePushSubscription('old', a.user.id, { ...subscription(), endpoint: 'https://127.0.0.1/send' }, 'ua');
+
+    expect((await post('/api/push/test', a.headers)).json()).toEqual({ delivered: 0 });
+    expect(pushed).toEqual([]);
+    expect(store.listPushSubscriptions(a.user.id)).toEqual([]);
   });
 
   it('removes subscriptions the push service reports as gone', async () => {

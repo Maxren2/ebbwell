@@ -27,6 +27,26 @@ export type PushSender = (subscription: PushSubscriptionRow['subscription'], pay
 /** Late reminders (e.g. after downtime) are still sent within this window, never later. */
 const DUE_WINDOW_MIN = 180;
 
+// Push delivery is an outbound request, so subscription URLs are limited to browser push providers.
+const PUSH_ENDPOINT_HOSTS = new Set([
+  'fcm.googleapis.com',
+  'push.services.mozilla.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+]);
+
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && (
+      PUSH_ENDPOINT_HOSTS.has(host) || host.endsWith('.notify.windows.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function vapidKeys(store: Store, config: Config): { publicKey: string; privateKey: string } {
   if (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY) {
     return { publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY };
@@ -61,6 +81,10 @@ export function webPushSender(keys: { publicKey: string; privateKey: string }, s
 export async function sendToUser(store: Store, send: PushSender, userId: string, payload: PushPayload): Promise<number> {
   let delivered = 0;
   for (const sub of store.listPushSubscriptions(userId)) {
+    if (!isAllowedPushEndpoint(sub.subscription.endpoint)) {
+      store.deletePushSubscription(sub.id);
+      continue;
+    }
     const result = await send(sub.subscription, payload);
     if (result === 'ok') {
       delivered++;
@@ -198,7 +222,7 @@ export async function runReminders(store: Store, send: PushSender, now: Date = n
 // ------------------------------------------------------------------ routes
 
 const SubscriptionSchema = z.object({
-  endpoint: z.url().max(1000).refine((u) => u.startsWith('https://'), 'Push endpoints must be https'),
+  endpoint: z.url().max(1000).refine(isAllowedPushEndpoint, 'Unsupported push endpoint'),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }),
 });
 
