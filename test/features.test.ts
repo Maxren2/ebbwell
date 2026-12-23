@@ -188,6 +188,17 @@ describe('settings validation', () => {
     expect(response.json()).toEqual({ error: 'invalid' });
     expect(response.body).not.toContain(input);
   });
+  it('saves valid settings without reflecting the request body', async () => {
+    const a = signIn('Alice');
+    const settings = defaultSettings();
+    settings.mode = 'partner';
+
+    const response = await put('/api/settings', a.headers, settings);
+
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe('');
+    expect(store.getSettings(a.user.id).mode).toBe('partner');
+  });
 });
 
 // ---------------------------------------------------------------- notifications

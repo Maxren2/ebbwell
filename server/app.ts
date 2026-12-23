@@ -176,7 +176,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const parsed = SettingsSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid' });
     store.saveSettings(uid(request), parsed.data);
-    return parsed.data;
+    return reply.code(204).send();
   });
 
   app.get('/api/days', async (request) => store.listDays(uid(request)));

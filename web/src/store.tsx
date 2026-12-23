@@ -95,7 +95,8 @@ export function StoreProvider(props: {
       const language = deviceLanguage();
       const n = m.settings.notifications;
       if (n.timezone !== tz || n.language !== language) {
-        const saved = await api.saveSettings({ ...m.settings, notifications: { ...n, timezone: tz, language } }).catch(() => null);
+        const updated = { ...m.settings, notifications: { ...n, timezone: tz, language } };
+        const saved = await api.saveSettings(updated).then(() => updated).catch(() => null);
         if (saved) setMe({ ...m, settings: saved });
       }
     } catch (err) {
@@ -176,7 +177,8 @@ export function StoreProvider(props: {
   const saveSettings = useCallback(
     async (patch: Partial<Settings>) => {
       if (!me) return;
-      const saved = await api.saveSettings({ ...me.settings, ...patch });
+      const saved = { ...me.settings, ...patch };
+      await api.saveSettings(saved);
       setMe({ ...me, settings: saved });
       setPreference(saved.language);
     },
